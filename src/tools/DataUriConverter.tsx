@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ExampleButton } from '@/components/ExampleButton'
 import { Alert, Button, ToolPanel, ToolSection, TextArea } from '@/components/ui'
 import { downloadBlob } from '@/lib/download'
@@ -11,12 +11,41 @@ export default function DataUriConverter() {
   const [input, setInput] = useState(EXAMPLE_DATA_URI)
   const [info, setInfo] = useState<{ mime: string; size: number; filename: string } | null>(null)
   const [error, setError] = useState('')
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [previewDims, setPreviewDims] = useState<{ width: number; height: number } | null>(null)
+  const [previewError, setPreviewError] = useState(false)
   const bytesRef = useRef<Uint8Array | null>(null)
+  const previewUrlRef = useRef<string | null>(null)
+
+  const clearPreview = () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+    }
+    setPreviewUrl('')
+    setPreviewDims(null)
+    setPreviewError(false)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
+    }
+  }, [])
+
+  const updateInput = (value: string) => {
+    setInput(value)
+    setInfo(null)
+    setError('')
+    bytesRef.current = null
+    clearPreview()
+  }
 
   const parse = () => {
     setError('')
     setInfo(null)
     bytesRef.current = null
+    clearPreview()
     const trimmed = input.trim()
     if (isBlank(trimmed)) {
       setError('请输入 Data URI')
@@ -47,6 +76,13 @@ export default function DataUriConverter() {
       const ext = mime.split('/')[1]?.split('+')[0] || 'bin'
       setInfo({ mime, size: bytes.length, filename: `download.${ext}` })
       bytesRef.current = bytes
+      if (mime.toLowerCase().startsWith('image/') && bytes.length > 0) {
+        const url = URL.createObjectURL(
+          new Blob([Uint8Array.from(bytes)], { type: mime }),
+        )
+        previewUrlRef.current = url
+        setPreviewUrl(url)
+      }
     } catch {
       setError('Data URI 解析失败')
     }
@@ -63,7 +99,7 @@ export default function DataUriConverter() {
   return (
     <ToolPanel className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        <ExampleButton onClick={() => setInput(EXAMPLE_DATA_URI)} />
+        <ExampleButton onClick={() => updateInput(EXAMPLE_DATA_URI)} />
         <Button variant="primary" onClick={parse}>
           解析
         </Button>
@@ -75,12 +111,7 @@ export default function DataUriConverter() {
       <ToolSection label="Data URI">
         <TextArea
           value={input}
-          onChange={(v) => {
-            setInput(v)
-            setInfo(null)
-            setError('')
-            bytesRef.current = null
-          }}
+          onChange={updateInput}
           rows={6}
           placeholder="data:text/plain;charset=utf-8,Hello"
         />
@@ -94,6 +125,38 @@ export default function DataUriConverter() {
           <div><span className="text-[var(--text-muted)]">大小：</span>{info.size} bytes</div>
           <div><span className="text-[var(--text-muted)]">文件名：</span>{info.filename}</div>
         </div>
+      )}
+
+      {previewUrl && (
+        <ToolSection label="图片预览">
+          <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)]">
+            <div className="image-preview-bg flex min-h-44 items-center justify-center p-4">
+              {previewError ? (
+                <span className="text-xs text-[var(--text-muted)]">
+                  图片无法预览，请检查 Data URI 内容
+                </span>
+              ) : (
+                <img
+                  src={previewUrl}
+                  alt="Data URI 图片预览"
+                  className="max-h-[420px] max-w-full rounded-md object-contain shadow-sm"
+                  onLoad={(e) => {
+                    const { naturalWidth, naturalHeight } = e.currentTarget
+                    if (naturalWidth > 0 && naturalHeight > 0) {
+                      setPreviewDims({ width: naturalWidth, height: naturalHeight })
+                    }
+                  }}
+                  onError={() => setPreviewError(true)}
+                />
+              )}
+            </div>
+            {previewDims && !previewError && (
+              <div className="border-t border-[var(--border)] px-3 py-2 text-xs text-[var(--text-muted)]">
+                尺寸：{previewDims.width} × {previewDims.height} px
+              </div>
+            )}
+          </div>
+        </ToolSection>
       )}
     </ToolPanel>
   )

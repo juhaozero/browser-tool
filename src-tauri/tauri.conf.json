@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "browser-tool",
-  "version": "0.0.9.3",
+  "version": "1.0.0",
   "identifier": "com.browser-tool.app",
   "build": {
     "frontendDist": "../browser",
@@ -19,7 +19,9 @@
         "minWidth": 800,
         "minHeight": 600,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "decorations": false,
+        "shadow": true
       }
     ],
     "security": {

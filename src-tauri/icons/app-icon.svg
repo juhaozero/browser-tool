@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- 沿用网页端 public/logo.svg 的四宫格图形，加白色圆角底板以适配桌面图标 -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#ffffff" stroke="#e2e8f0" stroke-width="4" />
+  <rect x="64" y="64" width="176" height="176" rx="48" fill="#0f172a" />
+  <rect x="272" y="64" width="176" height="176" rx="48" fill="#0f172a" />
+  <rect x="64" y="272" width="176" height="176" rx="48" fill="#0f172a" />
+  <rect x="272" y="272" width="176" height="176" rx="48" fill="#0f172a" fill-opacity="0.45" />
+</svg>

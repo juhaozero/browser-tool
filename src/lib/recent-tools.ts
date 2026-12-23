@@ -21,11 +21,18 @@ function writeIds(ids: string[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(ids.slice(0, MAX_RECENT)))
 }
 
+function notifyChanged() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('browser-tool-recent-tools-changed'))
+  }
+}
+
 /** 记录一次访问，移到最前 */
 export function pushRecentTool(id: string) {
   const canonical = canonicalToolId(id)
   const next = [canonical, ...readIds().filter((x) => x !== canonical)]
   writeIds(next)
+  notifyChanged()
 }
 
 export function getRecentToolIds(): string[] {
@@ -34,4 +41,5 @@ export function getRecentToolIds(): string[] {
 
 export function clearRecentTools() {
   localStorage.removeItem(STORAGE_KEY)
+  notifyChanged()
 }

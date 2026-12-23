@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   assertRasterImageFile,
   computeOutputDimensions,
+  computeStitchLayout,
   encodeIco,
+  MAX_STITCH_GAP,
+  MAX_STITCH_IMAGES,
   validateImageDimensions,
 } from './image-utils'
 import { MAX_IMAGE_DIMENSION } from './input-validation'
@@ -65,5 +68,70 @@ describe('assertRasterImageFile', () => {
     expect(() =>
       assertRasterImageFile(new File([], 'a.gif', { type: 'image/gif' })),
     ).toThrow(/PNG 或 JPG/)
+  })
+})
+
+describe('computeStitchLayout', () => {
+  it('stitches horizontally to min height', () => {
+    const layout = computeStitchLayout(
+      [
+        { width: 200, height: 100 },
+        { width: 300, height: 150 },
+      ],
+      'horizontal',
+      0,
+    )
+    // targetH=100; second scales 300*(100/150)=200
+    expect(layout.canvasHeight).toBe(100)
+    expect(layout.canvasWidth).toBe(400)
+    expect(layout.slots).toEqual([
+      { x: 0, y: 0, width: 200, height: 100 },
+      { x: 200, y: 0, width: 200, height: 100 },
+    ])
+  })
+
+  it('stitches vertically to min width with gap', () => {
+    const layout = computeStitchLayout(
+      [
+        { width: 100, height: 200 },
+        { width: 50, height: 80 },
+      ],
+      'vertical',
+      10,
+    )
+    // targetW=50; first scales 200*(50/100)=100
+    expect(layout.canvasWidth).toBe(50)
+    expect(layout.canvasHeight).toBe(190)
+    expect(layout.slots).toEqual([
+      { x: 0, y: 0, width: 50, height: 100 },
+      { x: 0, y: 110, width: 50, height: 80 },
+    ])
+  })
+
+  it('rejects too few images', () => {
+    expect(() => computeStitchLayout([{ width: 10, height: 10 }], 'horizontal')).toThrow(
+      /2–9/,
+    )
+  })
+
+  it('rejects too many images', () => {
+    const sizes = Array.from({ length: MAX_STITCH_IMAGES + 1 }, () => ({
+      width: 10,
+      height: 10,
+    }))
+    expect(() => computeStitchLayout(sizes, 'horizontal')).toThrow(/2–9/)
+  })
+
+  it('rejects invalid gap', () => {
+    expect(() =>
+      computeStitchLayout(
+        [
+          { width: 10, height: 10 },
+          { width: 10, height: 10 },
+        ],
+        'horizontal',
+        MAX_STITCH_GAP + 1,
+      ),
+    ).toThrow(/间距/)
   })
 })

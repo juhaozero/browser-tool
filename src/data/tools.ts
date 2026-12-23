@@ -50,6 +50,7 @@ import {
   Calculator,
   Diff,
   AppWindow,
+  Images,
 } from 'lucide-react'
 import type { CategoryMeta, ToolCategory, ToolDefinition } from '@/types/tool'
 
@@ -61,7 +62,7 @@ export const categories: CategoryMeta[] = [
   { id: 'text', label: '文本处理', navLabel: '文本', description: '大小写转换、文本统计、对比等' },
   { id: 'datetime', label: '日期时间', description: '时间戳、Cron 等时间工具' },
   { id: 'dev', label: '开发调试', description: '正则、颜色、cURL、URL 解析、证书等开发者常用工具' },
-  { id: 'image', label: '图片处理', description: '缩放、压缩、格式转换、二维码识别等图片工具' },
+  { id: 'image', label: '图片处理', description: '缩放、压缩、拼接、格式转换、二维码识别等图片工具' },
   { id: 'game', label: '游戏工具', description: 'Steam 倒余额、区服汇率比价等游戏向实用计算' },
   { id: 'health', label: '健康生活', description: 'BMI、体脂率等健康指标计算' },
 ]
@@ -463,6 +464,15 @@ export const tools: ToolDefinition[] = [
     tags: ['ico', 'svg', 'favicon', 'png', 'jpg', 'convert', '图标'],
     icon: AppWindow,
     component: lazyTool(() => import('@/tools/ImageToIcoSvg')),
+  },
+  {
+    id: 'image-stitch',
+    name: '图片拼接',
+    description: '多图横向或纵向拼接，交叉轴按最小边对齐，支持间距与背景色',
+    category: 'image',
+    tags: ['image', 'stitch', '拼接', '拼图', '横向', '纵向', '长图'],
+    icon: Images,
+    component: lazyTool(() => import('@/tools/ImageStitcher')),
   },
   {
     id: 'steam-balance',

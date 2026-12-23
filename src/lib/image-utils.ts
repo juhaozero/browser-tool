@@ -359,3 +359,149 @@ export function assertRasterImageFile(file: File): void {
     throw new Error('请选择 PNG 或 JPG 图片')
   }
 }
+
+export type StitchDirection = 'horizontal' | 'vertical'
+
+export const MIN_STITCH_IMAGES = 2
+export const MAX_STITCH_IMAGES = 9
+export const MAX_STITCH_GAP = 200
+export const STITCH_JPEG_QUALITY = 0.92
+
+export interface ImageSize {
+  width: number
+  height: number
+}
+
+export interface StitchSlot {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface StitchLayout {
+  canvasWidth: number
+  canvasHeight: number
+  slots: StitchSlot[]
+}
+
+export interface StitchOptions {
+  direction: StitchDirection
+  /** 图间距（px），默认 0 */
+  gap?: number
+  /**
+   * 填缝与画布背景色。
+   * `'transparent'` 仅对 PNG 有效；JPEG 会回退为 `#ffffff`。
+   */
+  background?: string | 'transparent'
+  mime?: 'image/png' | 'image/jpeg'
+  quality?: number
+  smoothingQuality?: ImageSmoothingQuality
+}
+
+/** 计算多图拼接布局：交叉轴取最小边等比缩放，主轴顺序排列并插入间距 */
+export function computeStitchLayout(
+  sizes: ImageSize[],
+  direction: StitchDirection,
+  gap = 0,
+): StitchLayout {
+  if (sizes.length < MIN_STITCH_IMAGES || sizes.length > MAX_STITCH_IMAGES) {
+    throw new Error(`请选择 ${MIN_STITCH_IMAGES}–${MAX_STITCH_IMAGES} 张图片`)
+  }
+  if (!Number.isInteger(gap) || gap < 0 || gap > MAX_STITCH_GAP) {
+    throw new Error(`间距须在 0–${MAX_STITCH_GAP} 之间的整数`)
+  }
+  for (const size of sizes) {
+    if (size.width < 1 || size.height < 1) {
+      throw new Error('图片尺寸无效')
+    }
+    validateImageDimensions(size.width, size.height)
+  }
+
+  const slots: StitchSlot[] = []
+  let canvasWidth: number
+  let canvasHeight: number
+
+  switch (direction) {
+    case 'horizontal': {
+      const targetH = Math.min(...sizes.map((s) => s.height))
+      let x = 0
+      for (const size of sizes) {
+        const scale = targetH / size.height
+        const w = Math.max(1, Math.round(size.width * scale))
+        const h = targetH
+        slots.push({ x, y: 0, width: w, height: h })
+        x += w + gap
+      }
+      canvasWidth = x - gap
+      canvasHeight = targetH
+      break
+    }
+    case 'vertical': {
+      const targetW = Math.min(...sizes.map((s) => s.width))
+      let y = 0
+      for (const size of sizes) {
+        const scale = targetW / size.width
+        const w = targetW
+        const h = Math.max(1, Math.round(size.height * scale))
+        slots.push({ x: 0, y, width: w, height: h })
+        y += h + gap
+      }
+      canvasWidth = targetW
+      canvasHeight = y - gap
+      break
+    }
+    default: {
+      const _exhaustive: never = direction
+      throw new Error(`未知拼接方向: ${_exhaustive}`)
+    }
+  }
+
+  validateImageDimensions(canvasWidth, canvasHeight)
+  return { canvasWidth, canvasHeight, slots }
+}
+
+/** 将多张已解码图片按布局拼成一张，返回 Blob */
+export async function stitchImages(
+  images: HTMLImageElement[],
+  options: StitchOptions,
+): Promise<Blob> {
+  const {
+    direction,
+    gap = 0,
+    background = '#ffffff',
+    mime = 'image/png',
+    quality = STITCH_JPEG_QUALITY,
+    smoothingQuality = 'high',
+  } = options
+
+  const layout = computeStitchLayout(
+    images.map((img) => ({ width: img.width, height: img.height })),
+    direction,
+    gap,
+  )
+
+  const canvas = document.createElement('canvas')
+  canvas.width = layout.canvasWidth
+  canvas.height = layout.canvasHeight
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('无法创建画布')
+
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = smoothingQuality
+
+  const useTransparent = mime === 'image/png' && background === 'transparent'
+  if (useTransparent) {
+    ctx.clearRect(0, 0, layout.canvasWidth, layout.canvasHeight)
+  } else {
+    ctx.fillStyle = background === 'transparent' ? '#ffffff' : background
+    ctx.fillRect(0, 0, layout.canvasWidth, layout.canvasHeight)
+  }
+
+  images.forEach((img, i) => {
+    const slot = layout.slots[i]
+    ctx.drawImage(img, slot.x, slot.y, slot.width, slot.height)
+  })
+
+  return canvasToBlob(canvas, mime, mime === 'image/jpeg' ? quality : undefined)
+}

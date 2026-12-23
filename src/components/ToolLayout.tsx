@@ -6,6 +6,7 @@ import type { ToolDefinition } from '@/types/tool'
 import { getCategoryLabel } from '@/data/tools'
 import { setLastToolId } from '@/lib/last-tool'
 import { isFavoriteTool } from '@/lib/favorites'
+import { isTauriRuntime } from '@/lib/runtime'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { RelatedTools } from '@/components/RelatedTools'
 import { ToolSeoContent } from '@/components/ToolSeoContent'
@@ -27,10 +28,69 @@ function ToolChrome({
 }) {
   const Icon = tool.icon
   const [favorite, setFavorite] = useState(() => isFavoriteTool(tool.id))
+  const desktop = isTauriRuntime()
 
   useEffect(() => {
     setLastToolId(tool.id)
   }, [tool.id])
+
+  if (desktop) {
+    if (immersive) {
+      return (
+        <div className="flex min-h-[calc(100dvh-3.5rem)] w-full flex-col">
+          <header className="mb-3 flex shrink-0 items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)]">
+              <Icon size={15} strokeWidth={1.75} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-sm font-semibold tracking-tight text-[var(--text)]">
+                {tool.name}
+              </h1>
+              <p className="truncate text-xs text-[var(--text-muted)]">{tool.description}</p>
+            </div>
+            <FavoriteButton
+              toolId={tool.id}
+              favorite={favorite}
+              onChange={setFavorite}
+              className="shrink-0"
+            />
+          </header>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+          <div className="mt-4 shrink-0">
+            <RelatedTools toolId={tool.id} />
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div className="mx-auto max-w-5xl space-y-5">
+        <header className="flex items-start gap-3 border-b border-[var(--border)] pb-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+            <Icon size={18} strokeWidth={1.75} />
+          </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <h1 className="truncate text-base font-semibold tracking-tight text-[var(--text)]">
+              {tool.name}
+            </h1>
+            <p className="max-w-3xl text-sm leading-relaxed text-[var(--text-muted)]">
+              {tool.description}
+            </p>
+          </div>
+          <FavoriteButton
+            toolId={tool.id}
+            favorite={favorite}
+            onChange={setFavorite}
+            className="shrink-0"
+          />
+        </header>
+
+        {children}
+
+        <RelatedTools toolId={tool.id} />
+      </div>
+    )
+  }
 
   const crumb = (
     <div className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--text-muted)]">
@@ -87,7 +147,7 @@ function ToolChrome({
   )
 }
 
-/** 工具页通用外壳：面包屑、收藏、SEO 正文、相关推荐 */
+/** 工具页通用外壳：Web 端保留面包屑与 SEO 正文，桌面端精简为标题 + 描述 + 相关工具 */
 export function ToolLayout({ tool, children, immersive = false }: ToolLayoutProps) {
   return (
     <ToolChrome key={tool.id} tool={tool} immersive={immersive}>

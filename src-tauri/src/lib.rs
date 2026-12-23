@@ -5,9 +5,16 @@ use tauri::{
     Manager, WindowEvent,
 };
 
+/// 供桌面端应用菜单「退出」调用：真正退出进程（区别于关闭到托盘）
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .on_window_event(|window, event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             // 如果是主窗口，阻止默认关闭行为，并隐藏窗口
@@ -19,6 +26,7 @@ pub fn run() {
     }) 
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![quit_app])
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
