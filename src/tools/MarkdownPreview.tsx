@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { ExampleButton } from '@/components/ExampleButton'
 import { TextArea } from '@/components/ui'
 import { sanitizeHtml } from '@/lib/sanitize-html'
+import { isExternalUrl, openExternalUrl } from '@/lib/open-external'
 import { marked } from 'marked'
 import { useToolDraft } from '@/hooks/useToolDraft'
 
@@ -72,6 +73,13 @@ export default function MarkdownPreview() {
           </div>
           <div
             className={`min-h-0 flex-1 overflow-auto p-4 ${PROSE_PREVIEW}`}
+            onClick={(e) => {
+              const anchor = (e.target as HTMLElement | null)?.closest('a')
+              const href = anchor?.getAttribute('href') ?? ''
+              if (!anchor || !href || !isExternalUrl(href)) return
+              e.preventDefault()
+              void openExternalUrl(href)
+            }}
             dangerouslySetInnerHTML={{ __html: html }}
           />
         </div>

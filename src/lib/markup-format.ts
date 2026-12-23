@@ -64,6 +64,8 @@ function formatXml(input: string, indentSize = 2): string {
   const parts: string[] = []
   const decl = extractXmlDeclaration(input)
   if (decl) parts.push(decl)
+  const doctype = extractXmlDoctype(input)
+  if (doctype) parts.push(doctype)
 
   for (const node of Array.from(doc.childNodes)) {
     const formatted = formatXmlNode(node, 0, pad)
@@ -76,7 +78,8 @@ function formatXml(input: string, indentSize = 2): string {
 function minifyXml(input: string): string {
   const doc = parseXmlDocument(input)
   const serializer = new XMLSerializer()
-  let out = extractXmlDeclaration(input) ?? ''
+  const head = [extractXmlDeclaration(input), extractXmlDoctype(input)].filter(Boolean)
+  let out = head.length ? `${head.join('\n')}\n` : ''
   for (const node of Array.from(doc.childNodes)) {
     if (node.nodeType === Node.ELEMENT_NODE) {
       out += serializer.serializeToString(node)
@@ -88,6 +91,11 @@ function minifyXml(input: string): string {
 function extractXmlDeclaration(input: string): string | null {
   const match = input.match(/^\s*(<\?xml\b[^?]*\?>)/i)
   return match?.[1] ?? null
+}
+
+function extractXmlDoctype(input: string): string | null {
+  const match = input.match(/<!DOCTYPE[^[>]*(?:\[[\s\S]*?\])?\s*>/i)
+  return match?.[0] ?? null
 }
 
 function parseXmlDocument(input: string): XMLDocument {
@@ -139,6 +147,14 @@ function formatXmlNode(node: Node, depth: number, pad: string): string {
   if (onlyText) {
     const text = escapeXmlText((meaningful[0].nodeValue ?? '').trim())
     return `${indent}<${el.tagName}${attrs}>${text}</${el.tagName}>`
+  }
+
+  // 混合内容（文本与元素/注释/CDATA 共存）保持原样，避免插入换行空白改变语义
+  const hasText = meaningful.some((c) => c.nodeType === Node.TEXT_NODE)
+  const hasNonText = meaningful.some((c) => c.nodeType !== Node.TEXT_NODE)
+  if (hasText && hasNonText) {
+    const serializer = new XMLSerializer()
+    return `${indent}${serializer.serializeToString(el)}`
   }
 
   const lines = [`${indent}<${el.tagName}${attrs}>`]

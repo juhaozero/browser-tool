@@ -24,12 +24,24 @@ const URL_ATTRS = new Set(['href', 'src', 'xlink:href', 'srcset', 'poster', 'bac
 const UNSAFE_STYLE_RE =
   /javascript:|vbscript:|data:|expression\s*\(|@import|behavior\s*:|-moz-binding/i
 
+const SAFE_URL_SCHEMES = new Set(['http', 'https', 'mailto', 'tel'])
+
+function stripControlAndWhitespace(value: string): string {
+  let out = ''
+  for (const ch of value) {
+    const code = ch.charCodeAt(0)
+    if (code <= 0x20 || (code >= 0x7f && code <= 0x9f)) continue
+    out += ch
+  }
+  return out
+}
+
 function isUnsafeUrl(value: string): boolean {
-  const lower = value.trim().toLowerCase()
-  if (lower.startsWith('javascript:') || lower.startsWith('vbscript:')) return true
-  // 预览场景禁止 data: / blob: URI
-  if (lower.startsWith('data:') || lower.startsWith('blob:')) return true
-  return false
+  // 去除所有 ASCII 控制字符/空白：浏览器解析 URL 时会忽略它们（如 java\tscript:）
+  const normalized = stripControlAndWhitespace(value).toLowerCase()
+  const scheme = normalized.match(/^([a-z][a-z0-9+.-]*):/)?.[1]
+  if (!scheme) return false
+  return !SAFE_URL_SCHEMES.has(scheme)
 }
 
 function isUnsafeStyle(value: string): boolean {

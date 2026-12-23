@@ -26,16 +26,6 @@ function pickRandom(charset: string): string {
   }
 }
 
-function shufflePick(charset: string, count: number): string[] {
-  const arr = [...charset]
-  const result: string[] = []
-  for (let i = 0; i < count && arr.length; i++) {
-    const idx = crypto.getRandomValues(new Uint8Array(1))[0] % arr.length
-    result.push(arr.splice(idx, 1)[0])
-  }
-  return result
-}
-
 function assessStrength(password: string): { score: number; label: string; tips: string[] } {
   let score = 0
   const tips: string[] = []
@@ -93,16 +83,30 @@ export default function PasswordGenerator() {
     }
 
     const len = Math.min(Math.max(parseInt(length, 10) || 16, 4), 128)
-    const minD = useDigits ? Math.min(parseInt(minDigits, 10) || 0, len) : 0
-    const minS = useSymbols ? Math.min(parseInt(minSymbols, 10) || 0, len) : 0
+    const parseMinCount = (raw: string): number | null => {
+      const trimmed = raw.trim()
+      if (!trimmed) return 0
+      const n = Number(trimmed)
+      if (!Number.isInteger(n) || n < 0) return null
+      return n
+    }
+    const parsedMinD = useDigits ? parseMinCount(minDigits) : 0
+    const parsedMinS = useSymbols ? parseMinCount(minSymbols) : 0
+    if (parsedMinD === null || parsedMinS === null) {
+      setError('最少字符个数须为非负整数')
+      return
+    }
+    const minD = parsedMinD
+    const minS = parsedMinS
     if (minD + minS > len) {
       setError('最少数字与特殊字符个数之和不能超过密码长度')
       return
     }
 
+    // 强制包含指定数量的数字/符号（允许重复，数量不受字符集长度限制）
     const required = [
-      ...shufflePick(digits, minD),
-      ...shufflePick(symbols, minS),
+      ...Array.from({ length: minD }, () => pickRandom(digits)),
+      ...Array.from({ length: minS }, () => pickRandom(symbols)),
     ]
     const remaining = len - required.length
     const rest = Array.from({ length: remaining }, () => pickRandom(charset))

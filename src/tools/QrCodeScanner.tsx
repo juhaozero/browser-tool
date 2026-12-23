@@ -11,9 +11,21 @@ export default function QrCodeScanner() {
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const previewUrlRef = useRef('')
   const rafRef = useRef<number>(0)
+  const cameraTokenRef = useRef(0)
+  const imageTokenRef = useRef(0)
+
+  const clearPreview = () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = ''
+    }
+    setPreview('')
+  }
 
   const stopCamera = () => {
+    cameraTokenRef.current++
     if (rafRef.current) cancelAnimationFrame(rafRef.current)
     rafRef.current = 0
     streamRef.current?.getTracks().forEach((t) => t.stop())
@@ -24,9 +36,14 @@ export default function QrCodeScanner() {
 
   useEffect(() => {
     return () => {
+      const cameraRef = cameraTokenRef
+      const imageRef = imageTokenRef
+      cameraRef.current++
+      imageRef.current++
       if (rafRef.current) cancelAnimationFrame(rafRef.current)
       streamRef.current?.getTracks().forEach((t) => t.stop())
       streamRef.current = null
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
     }
   }, [])
 
@@ -47,7 +64,10 @@ export default function QrCodeScanner() {
     if (!file) return
     setError('')
     stopCamera()
+    const token = ++imageTokenRef.current
+    clearPreview()
     const url = URL.createObjectURL(file)
+    previewUrlRef.current = url
     setPreview(url)
     try {
       const img = new Image()
@@ -56,6 +76,7 @@ export default function QrCodeScanner() {
         img.onerror = () => reject(new Error('图片加载失败'))
         img.src = url
       })
+      if (token !== imageTokenRef.current) return
       const canvas = canvasRef.current
       if (!canvas) return
       canvas.width = img.naturalWidth
@@ -69,6 +90,7 @@ export default function QrCodeScanner() {
         setError('未识别到二维码')
       }
     } catch (err) {
+      if (token !== imageTokenRef.current) return
       setError(err instanceof Error ? err.message : '识别失败')
       setResult('')
     }
@@ -98,21 +120,32 @@ export default function QrCodeScanner() {
   const startCamera = async () => {
     setError('')
     setResult('')
-    setPreview('')
+    clearPreview()
+    stopCamera()
+    const token = ++cameraTokenRef.current
     try {
-      stopCamera()
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' } },
         audio: false,
       })
+      if (token !== cameraTokenRef.current) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
       streamRef.current = stream
       if (videoRef.current) {
         videoRef.current.srcObject = stream
         await videoRef.current.play()
       }
+      if (token !== cameraTokenRef.current) {
+        stream.getTracks().forEach((t) => t.stop())
+        if (streamRef.current === stream) streamRef.current = null
+        return
+      }
       setScanning(true)
       rafRef.current = requestAnimationFrame(tick)
     } catch (err) {
+      if (token !== cameraTokenRef.current) return
       setError(err instanceof Error ? err.message : '无法打开摄像头')
       setScanning(false)
     }

@@ -14,9 +14,12 @@
         { "url": "https://ipapi.co/**" },
         { "url": "https://get.geojs.io/**" },
         { "url": "https://api.github.com/**" },
-        { "url": "https://img.shields.io/**" }
+        { "url": "https://img.shields.io/**" },
+        { "url": "https://cdn.jsdelivr.net/**" },
+        { "url": "https://latest.currency-api.pages.dev/**" }
       ]
     },
+    "opener:default",
     "dialog:default",
     "fs:default",
     "fs:allow-write-file",

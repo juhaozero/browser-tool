@@ -34,8 +34,12 @@ function downloadViaBrowser(blob: Blob, filename: string) {
   const a = document.createElement('a')
   a.href = url
   a.download = filename
+  a.style.display = 'none'
+  document.body.appendChild(a)
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  // 延迟释放，避免部分浏览器尚未开始读取 blob 就失效
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export async function downloadBlob(blob: Blob, filename: string): Promise<void> {

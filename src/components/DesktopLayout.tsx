@@ -60,16 +60,22 @@ export function DesktopLayout() {
   // 前进/后退（Alt+←/→）与 Ctrl+B 折叠侧栏
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+      const target = e.target as HTMLElement | null
+      const editable =
+        !!target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'b' &&
+        !editable
+      ) {
         e.preventDefault()
         toggleSidebar()
         return
       }
       if (!e.altKey) return
-      const target = e.target as HTMLElement | null
-      const editable =
-        !!target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       if (editable) return
       if (e.key === 'ArrowLeft') {
         e.preventDefault()

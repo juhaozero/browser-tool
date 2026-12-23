@@ -167,6 +167,7 @@ function buildSocialMetaTags({
     tags.push(`    <meta property="og:image:alt" content="${escapeHtml(imageAlt || title)}" />`)
     if (imageType) {
       tags.push(`    <meta property="og:image:type" content="${escapeHtml(imageType)}" />`)
+      tags.push(`    <meta name="bt-og-image-type" content="${escapeHtml(imageType)}" />`)
     }
   }
 

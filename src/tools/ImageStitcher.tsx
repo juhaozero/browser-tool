@@ -54,6 +54,7 @@ export default function ImageStitcher() {
 
   const previewUrlRef = useRef('')
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const previewRunRef = useRef(0)
   const itemsRef = useRef(items)
 
   useEffect(() => {
@@ -129,7 +130,15 @@ export default function ImageStitcher() {
     }
 
     if (next.length > 0) {
-      setItems((prev) => [...prev, ...next])
+      setItems((prev) => {
+        const remaining = MAX_STITCH_IMAGES - prev.length
+        if (remaining <= 0) {
+          for (const item of next) URL.revokeObjectURL(item.thumbUrl)
+          return prev
+        }
+        for (const item of next.slice(remaining)) URL.revokeObjectURL(item.thumbUrl)
+        return [...prev, ...next.slice(0, remaining)]
+      })
     }
 
     const messages: string[] = []
@@ -158,6 +167,8 @@ export default function ImageStitcher() {
       return prev.filter((entry) => entry.id !== id)
     })
     if (items.length - 1 < MIN_STITCH_IMAGES) {
+      previewRunRef.current++
+      if (previewTimerRef.current) clearTimeout(previewTimerRef.current)
       revokePreview()
       setOutputHint(null)
     }
@@ -168,6 +179,8 @@ export default function ImageStitcher() {
       for (const item of prev) URL.revokeObjectURL(item.thumbUrl)
       return []
     })
+    previewRunRef.current++
+    if (previewTimerRef.current) clearTimeout(previewTimerRef.current)
     revokePreview()
     setOutputHint(null)
     setError('')
@@ -182,6 +195,7 @@ export default function ImageStitcher() {
 
   const runStitch = useCallback(
     async (forPreview: boolean) => {
+      const runId = forPreview ? previewRunRef.current : 0
       if (items.length < MIN_STITCH_IMAGES) {
         revokePreview()
         setOutputHint(null)
@@ -217,12 +231,14 @@ export default function ImageStitcher() {
 
       try {
         const images = await Promise.all(items.map((item) => loadImage(item.file)))
+        if (forPreview && runId !== previewRunRef.current) return null
         const blob = await stitchImages(images, {
           direction,
           gap: gapParsed.value,
           background: resolveBackground(),
           mime: format,
         })
+        if (forPreview && runId !== previewRunRef.current) return null
 
         if (forPreview) {
           if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
@@ -232,18 +248,23 @@ export default function ImageStitcher() {
         }
         return blob
       } catch (err) {
+        if (forPreview && runId !== previewRunRef.current) return null
         revokePreview()
         setError(err instanceof Error ? err.message : '拼接失败')
         return null
       } finally {
-        if (forPreview) setPreviewing(false)
-        else setLoading(false)
+        if (forPreview) {
+          if (runId === previewRunRef.current) setPreviewing(false)
+        } else {
+          setLoading(false)
+        }
       }
     },
     [items, direction, parseGap, resolveBackground, format],
   )
 
   useEffect(() => {
+    previewRunRef.current++
     if (previewTimerRef.current) clearTimeout(previewTimerRef.current)
     if (items.length < MIN_STITCH_IMAGES) return
     previewTimerRef.current = setTimeout(() => {

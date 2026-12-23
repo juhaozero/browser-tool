@@ -17,7 +17,11 @@ function readIds(): string[] {
 }
 
 function writeIds(ids: string[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify([...new Set(ids)]))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...new Set(ids)]))
+  } catch {
+    // 忽略存储失败
+  }
 }
 
 export function getFavoriteToolIds(): string[] {

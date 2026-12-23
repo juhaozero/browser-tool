@@ -44,10 +44,24 @@ export function useToolDraft(
     )
   }, [queryParam, searchParams, setSearchParams])
 
+  const pendingRef = useRef<{ toolId: string; field: string; value: string } | null>(null)
+
   useEffect(() => {
-    const timer = window.setTimeout(() => saveToolDraft(toolId, field, value), debounceMs)
+    pendingRef.current = { toolId, field, value }
+    const timer = window.setTimeout(() => {
+      saveToolDraft(toolId, field, value)
+      pendingRef.current = null
+    }, debounceMs)
     return () => clearTimeout(timer)
   }, [toolId, field, value, debounceMs])
+
+  // 卸载/切换工具时 flush 尚未落盘的防抖草稿
+  useEffect(() => {
+    return () => {
+      const pending = pendingRef.current
+      if (pending) saveToolDraft(pending.toolId, pending.field, pending.value)
+    }
+  }, [])
 
   const clearDraft = () => {
     clearToolDraft(toolId, field)

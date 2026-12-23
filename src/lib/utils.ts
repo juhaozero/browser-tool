@@ -1,5 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { readInitialDark, THEME_STORAGE_KEY } from '@/lib/theme'
+
+function hasStoredThemePreference(): boolean {
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY)
+    return stored === 'dark' || stored === 'light'
+  } catch {
+    return false
+  }
+}
 
 /** 深色/浅色主题：无偏好时跟随系统，可手动切换并持久化 */
 export function useTheme() {
@@ -7,21 +16,33 @@ export function useTheme() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light')
   }, [dark])
 
   // 用户未手动选择时，跟随系统主题变化
   useEffect(() => {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY)
-    if (stored === 'dark' || stored === 'light') return
+    if (hasStoredThemePreference()) return
 
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => setDark(mq.matches)
+    const onChange = () => {
+      if (!hasStoredThemePreference()) setDark(mq.matches)
+    }
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
-  return { dark, toggle: () => setDark((v) => !v) }
+  const toggle = useCallback(() => {
+    setDark((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next ? 'dark' : 'light')
+      } catch {
+        // 忽略存储失败
+      }
+      return next
+    })
+  }, [])
+
+  return { dark, toggle }
 }
 
 /** 写入剪贴板，失败时静默返回 false */
@@ -102,6 +123,7 @@ export function unescapeHtml(text: string): string {
 
 export function toCamelCase(text: string): string {
   return text
+    .replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '')
     .replace(/[^a-zA-Z0-9]+(.)/g, (_, c: string) => c.toUpperCase())
     .replace(/^./, (c) => c.toLowerCase())
 }

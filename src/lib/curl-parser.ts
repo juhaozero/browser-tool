@@ -15,47 +15,60 @@ export interface ParsedCurl {
 function tokenizeCurlInput(input: string): string[] {
   const tokens: string[] = []
   let i = 0
+  const readQuoted = (quote: string): string => {
+    i++ // 跳过起始引号
+    let val = ''
+    while (i < input.length) {
+      const ch = input[i]
+      if (quote === '"' && ch === '\\' && i + 1 < input.length) {
+        val += input[i + 1]
+        i += 2
+        continue
+      }
+      if (ch === quote) {
+        i++
+        break
+      }
+      val += ch
+      i++
+    }
+    return val
+  }
+
   while (i < input.length) {
     const ch = input[i]
     if (/\s/.test(ch)) {
       i++
       continue
     }
-    if (ch === "'" || ch === '"') {
-      const quote = ch
-      i++
-      let val = ''
-      while (i < input.length) {
-        if (input[i] === '\\' && i + 1 < input.length) {
-          val += input[i + 1]
-          i += 2
-          continue
-        }
-        if (input[i] === quote) {
-          i++
-          break
-        }
-        val += input[i++]
-      }
-      tokens.push(val)
-      continue
-    }
     let val = ''
-    while (i < input.length && !/\s/.test(input[i])) val += input[i++]
+    // 支持引号与未加引号片段拼接，如 -H'Content-Type: application/json'
+    while (i < input.length && !/\s/.test(input[i])) {
+      const c = input[i]
+      if (c === "'" || c === '"') {
+        val += readQuoted(c)
+        continue
+      }
+      if (c === '\\' && i + 1 < input.length) {
+        val += input[i + 1]
+        i += 2
+        continue
+      }
+      val += c
+      i++
+    }
     tokens.push(val)
   }
   return tokens
 }
 
-/** 拆分粘连 flag，如 -XPOST、-H'Header: value' */
+/** 拆分粘连 flag，如 -XPOST、-H'Header: value'、-d'{"a":1}' */
 function expandToken(tok: string): string[] {
-  if (tok === '-X' || tok === '--request' || tok.startsWith('--')) return [tok]
-  const shortFlag = tok.match(/^-([A-Za-z]{2,})(.+)$/)
-  if (shortFlag && shortFlag[1] !== 'X') return [tok]
-  const xMatch = tok.match(/^-X([A-Za-z]+)$/i)
+  if (tok.startsWith('--')) return [tok]
+  const xMatch = tok.match(/^-X(.+)$/i)
   if (xMatch) return ['-X', xMatch[1]]
-  const hMatch = tok.match(/^-H(.+)$/s)
-  if (hMatch) return ['-H', hMatch[1]]
+  const attachedMatch = tok.match(/^-([HdFuAebo])(.+)$/s)
+  if (attachedMatch) return [`-${attachedMatch[1]}`, attachedMatch[2]]
   return [tok]
 }
 
@@ -240,11 +253,14 @@ export function curlToGo(parsed: ParsedCurl): string {
     .join('\n')
 
   const hasForm = Object.keys(parsed.formData).length > 0
-  let imports = '"fmt"\n\t"net/http"\n\t"strings"'
+  const imports = hasForm
+    ? '"bytes"\n\t"fmt"\n\t"mime/multipart"\n\t"net/http"'
+    : parsed.body
+      ? '"fmt"\n\t"net/http"\n\t"strings"'
+      : '"fmt"\n\t"net/http"'
   let bodyBlock: string
 
   if (hasForm) {
-    imports = '"bytes"\n\t"fmt"\n\t"mime/multipart"\n\t"net/http"'
     const multipart = buildGoMultipartBody(parsed.formData)
     bodyBlock = `${multipart.setup}
 \treq, _ := http.NewRequest(${JSON.stringify(parsed.method)}, ${JSON.stringify(parsed.url)}, ${multipart.bodyVar})

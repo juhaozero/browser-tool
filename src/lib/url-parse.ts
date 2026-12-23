@@ -20,15 +20,16 @@ export function parseUrl(input: string): ParsedUrl {
   const trimmed = input.trim()
   if (!trimmed) throw new Error('请输入 URL')
 
+  const hasHierarchicalScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
+  const isNonHierarchical = /^(mailto|tel):/i.test(trimmed)
+  const normalized =
+    hasHierarchicalScheme || isNonHierarchical ? trimmed : `https://${trimmed}`
+
   let url: URL
   try {
-    url = new URL(trimmed)
+    url = new URL(normalized)
   } catch {
-    try {
-      url = new URL(`https://${trimmed}`)
-    } catch {
-      throw new Error('URL 格式无效')
-    }
+    throw new Error('URL 格式无效')
   }
 
   const query: { key: string; value: string }[] = []

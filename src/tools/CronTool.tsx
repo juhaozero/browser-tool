@@ -131,6 +131,11 @@ export default function CronTool() {
                 )}
               </ul>
             )}
+            {nextRuns && nextRuns.runs.length === 0 && (
+              <p className="mt-3 text-[var(--text-muted)]">
+                {nextRuns.incomplete ? '一年内未找到匹配的执行时间' : '未找到匹配的执行时间'}
+              </p>
+            )}
           </>
         )}
       </div>

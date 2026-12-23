@@ -65,6 +65,8 @@ export default function ImageCompressor() {
 
   const previewUrlRef = useRef('')
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const loadTokenRef = useRef(0)
+  const runTokenRef = useRef(0)
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
@@ -73,6 +75,10 @@ export default function ImageCompressor() {
       setError('请选择图片文件')
       return
     }
+    const token = ++loadTokenRef.current
+    runTokenRef.current++
+    setLoading(false)
+    setPreviewing(false)
     setFile(f)
     setCompressedSize(null)
     setFormat(suggestFormat(f.type))
@@ -83,24 +89,33 @@ export default function ImageCompressor() {
     setError('')
     const img = new Image()
     img.onload = () => {
+      if (token !== loadTokenRef.current) return
       try {
         validateImageDimensions(img.width, img.height)
         setOriginalSize({ w: img.width, h: img.height })
       } catch (e) {
-        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
-        previewUrlRef.current = ''
-        setPreview('')
+        if (previewUrlRef.current === url) {
+          URL.revokeObjectURL(url)
+          previewUrlRef.current = ''
+          setPreview('')
+        }
         setFile(null)
         setOriginalSize({ w: 0, h: 0 })
         setError(e instanceof Error ? e.message : '图片尺寸无效')
       }
     }
-    img.onerror = () => setError('图片加载失败')
+    img.onerror = () => {
+      if (token === loadTokenRef.current) setError('图片加载失败')
+    }
     img.src = url
   }
 
   useEffect(() => {
     return () => {
+      const loadRef = loadTokenRef
+      const runRef = runTokenRef
+      loadRef.current++
+      runRef.current++
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
       if (previewTimerRef.current) clearTimeout(previewTimerRef.current)
     }
@@ -140,38 +155,47 @@ export default function ImageCompressor() {
         setError(parsed.error)
         return null
       }
+      const requestId = ++runTokenRef.current
       if (forPreview) setPreviewing(true)
       else setLoading(true)
       setError('')
       try {
         const blob = await convertImageFormat(file, format, parsed.options)
+        if (requestId !== runTokenRef.current) return null
         setCompressedSize(blob.size)
         return blob
       } catch (e) {
+        if (requestId !== runTokenRef.current) return null
         setCompressedSize(null)
         setError(e instanceof Error ? e.message : '压缩失败，当前浏览器可能不支持该格式')
         return null
       } finally {
-        if (forPreview) setPreviewing(false)
-        else setLoading(false)
+        if (requestId === runTokenRef.current) {
+          if (forPreview) setPreviewing(false)
+          else setLoading(false)
+        }
       }
     },
     [file, format, buildOptions],
   )
 
   useEffect(() => {
-    if (!file) return
+    runTokenRef.current++
     if (previewTimerRef.current) clearTimeout(previewTimerRef.current)
+    if (!file) return
     previewTimerRef.current = setTimeout(() => {
       void runCompress(true)
     }, 400)
   }, [file, format, quality, scalePercent, maxWidth, maxHeight, speed, runCompress])
 
   const compress = async () => {
+    const capturedFile = file
+    const capturedFormat = format
+    if (!capturedFile) return
     const blob = await runCompress(false)
-    if (!blob || !file) return
-    const base = file.name.replace(/\.[^.]+$/, '')
-    downloadBlob(blob, `${base}-compressed.${extFromMime(format)}`)
+    if (!blob) return
+    const base = capturedFile.name.replace(/\.[^.]+$/, '')
+    downloadBlob(blob, `${base}-compressed.${extFromMime(capturedFormat)}`)
   }
 
   const outputSize = () => {

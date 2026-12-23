@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CopyButton } from '@/components/CopyButton'
 import { ExampleButton } from '@/components/ExampleButton'
 import { Alert, Button, Input, ToolPanel, ToolSection, TextArea } from '@/components/ui'
@@ -17,11 +17,33 @@ export default function JwtVerifier() {
   const [payload, setPayload] = useState('')
   const [status, setStatus] = useState<'idle' | 'ok' | 'warn' | 'fail'>('idle')
   const [message, setMessage] = useState('')
+  const verifyRunRef = useRef(0)
+
+  const resetResult = () => {
+    verifyRunRef.current++
+    setError('')
+    setStatus('idle')
+    setHeader('')
+    setPayload('')
+    setMessage('')
+  }
+
+  const updateToken = (value: string) => {
+    setToken(value)
+    resetResult()
+  }
+
+  const updateSecret = (value: string) => {
+    setSecret(value)
+    resetResult()
+  }
 
   const verify = async () => {
+    const runId = ++verifyRunRef.current
     setError('')
     try {
       const result = await verifyJwt(token, secret)
+      if (runId !== verifyRunRef.current) return
       setHeader(formatJson(result.header))
       setPayload(formatJson(result.payload))
       setMessage(result.message)
@@ -29,6 +51,7 @@ export default function JwtVerifier() {
       else if (result.expired || result.notBefore) setStatus('warn')
       else setStatus('ok')
     } catch (e) {
+      if (runId !== verifyRunRef.current) return
       setStatus('fail')
       setHeader('')
       setPayload('')
@@ -44,11 +67,7 @@ export default function JwtVerifier() {
           onClick={() => {
             setToken(EXAMPLE_JWT)
             setSecret(EXAMPLE_SECRET)
-            setError('')
-            setStatus('idle')
-            setHeader('')
-            setPayload('')
-            setMessage('')
+            resetResult()
           }}
         />
         <Button variant="primary" onClick={() => void verify()}>
@@ -57,11 +76,11 @@ export default function JwtVerifier() {
       </div>
 
       <ToolSection label="JWT Token" action={<CopyButton text={token} label="复制输入" />}>
-        <TextArea value={token} onChange={setToken} placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." rows={4} />
+        <TextArea value={token} onChange={updateToken} placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." rows={4} />
       </ToolSection>
 
       <ToolSection label="密钥 (Secret)">
-        <Input value={secret} onChange={setSecret} placeholder="HMAC 密钥" />
+        <Input value={secret} onChange={updateSecret} placeholder="HMAC 密钥" />
       </ToolSection>
 
       {error && <Alert type="error">{error}</Alert>}

@@ -9,8 +9,12 @@ export function systemPrefersDark(): boolean {
 /** 读取初始主题：localStorage 优先，否则跟随系统 */
 export function readInitialDark(): boolean {
   if (typeof localStorage === 'undefined') return systemPrefersDark()
-  const stored = localStorage.getItem(THEME_STORAGE_KEY)
-  if (stored === 'dark') return true
-  if (stored === 'light') return false
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY)
+    if (stored === 'dark') return true
+    if (stored === 'light') return false
+  } catch {
+    // 存储不可用时跟随系统
+  }
   return systemPrefersDark()
 }

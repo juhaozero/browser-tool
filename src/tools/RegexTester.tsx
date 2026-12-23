@@ -24,7 +24,8 @@ export default function RegexTester() {
     }
     try {
       const regex = new RegExp(pattern, flags)
-      const matches = [...text.matchAll(regex)]
+      const matchRegex = flags.includes('g') ? regex : new RegExp(pattern, `${flags}g`)
+      const matches = [...text.matchAll(matchRegex)]
       const replaced = pattern ? text.replace(regex, replacement) : ''
       return { matches, error: '', replaced }
     } catch (e) {

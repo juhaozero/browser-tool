@@ -107,6 +107,8 @@ function RasterConverter({ preset }: { preset: FormatPreset }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const previewUrlRef = useRef('')
+  const loadTokenRef = useRef(0)
+  const runTokenRef = useRef(0)
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
@@ -115,6 +117,9 @@ function RasterConverter({ preset }: { preset: FormatPreset }) {
       setError('请选择图片文件')
       return
     }
+    const token = ++loadTokenRef.current
+    runTokenRef.current++
+    setLoading(false)
     setFile(f)
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
     const url = URL.createObjectURL(f)
@@ -123,24 +128,33 @@ function RasterConverter({ preset }: { preset: FormatPreset }) {
     setError('')
     const img = new Image()
     img.onload = () => {
+      if (token !== loadTokenRef.current) return
       try {
         validateImageDimensions(img.width, img.height)
         setOriginalSize({ w: img.width, h: img.height })
       } catch (err) {
-        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
-        previewUrlRef.current = ''
-        setPreview('')
+        if (previewUrlRef.current === url) {
+          URL.revokeObjectURL(url)
+          previewUrlRef.current = ''
+          setPreview('')
+        }
         setFile(null)
         setOriginalSize({ w: 0, h: 0 })
         setError(err instanceof Error ? err.message : '图片尺寸无效')
       }
     }
-    img.onerror = () => setError('图片加载失败')
+    img.onerror = () => {
+      if (token === loadTokenRef.current) setError('图片加载失败')
+    }
     img.src = url
   }
 
   useEffect(() => {
     return () => {
+      const loadRef = loadTokenRef
+      const runRef = runTokenRef
+      loadRef.current++
+      runRef.current++
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
     }
   }, [])
@@ -183,21 +197,25 @@ function RasterConverter({ preset }: { preset: FormatPreset }) {
       }
       qualityValue = qualityParsed.value / 100
     }
+    const capturedFile = file
+    const requestId = ++runTokenRef.current
     setLoading(true)
     setError('')
     try {
-      const blob = await convertImageFormat(file, preset.mime, {
+      const blob = await convertImageFormat(capturedFile, preset.mime, {
         quality: qualityValue,
         scalePercent: scaleParsed.value,
         maxWidth: maxWidthParsed.value,
         maxHeight: maxHeightParsed.value,
         smoothingQuality: speed as ImageSmoothingQuality,
       })
-      downloadBlob(blob, `${file.name.replace(/\.[^.]+$/, '')}.${preset.ext}`)
+      if (requestId !== runTokenRef.current) return
+      downloadBlob(blob, `${capturedFile.name.replace(/\.[^.]+$/, '')}.${preset.ext}`)
     } catch (err) {
+      if (requestId !== runTokenRef.current) return
       setError(err instanceof Error ? err.message : '转换失败，当前浏览器可能不支持该格式')
     } finally {
-      setLoading(false)
+      if (requestId === runTokenRef.current) setLoading(false)
     }
   }
 
@@ -291,6 +309,7 @@ function FaviconConverter() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const previewUrlRef = useRef('')
+  const runTokenRef = useRef(0)
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
@@ -299,6 +318,8 @@ function FaviconConverter() {
       setError('请选择图片文件')
       return
     }
+    runTokenRef.current++
+    setLoading(false)
     setFile(f)
     setError('')
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
@@ -309,23 +330,29 @@ function FaviconConverter() {
 
   useEffect(() => {
     return () => {
+      const runRef = runTokenRef
+      runRef.current++
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
     }
   }, [])
 
   const convert = async () => {
     if (!file) return
+    const capturedFile = file
+    const requestId = ++runTokenRef.current
     setLoading(true)
     setError('')
     try {
       const { imageToIco } = await import('@/lib/image-utils')
       const size = parseInt(iconSize, 10) || 32
-      const blob = await imageToIco(file, size, speed as ImageSmoothingQuality)
+      const blob = await imageToIco(capturedFile, size, speed as ImageSmoothingQuality)
+      if (requestId !== runTokenRef.current) return
       downloadBlob(blob, `favicon-${size}.png`)
     } catch (err) {
+      if (requestId !== runTokenRef.current) return
       setError(err instanceof Error ? err.message : '图标生成失败')
     } finally {
-      setLoading(false)
+      if (requestId === runTokenRef.current) setLoading(false)
     }
   }
 

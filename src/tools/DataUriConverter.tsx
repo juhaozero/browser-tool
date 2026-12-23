@@ -60,15 +60,18 @@ export default function DataUriConverter() {
       return
     }
     try {
-      const match = trimmed.match(/^data:([^;,]+)?(?:;charset=[^;,]+)?(;base64)?,(.*)$/s)
+      const match = trimmed.match(/^data:([^,]*),(.*)$/s)
       if (!match) throw new Error('格式无效')
-      const mime = match[1] || 'application/octet-stream'
-      const isBase64 = !!match[2]
-      const data = match[3]
+      const meta = match[1]
+      const data = match[2]
+      const metaParts = meta.split(';')
+      const mime = metaParts[0]?.trim().toLowerCase() || 'application/octet-stream'
+      const isBase64 = metaParts.slice(1).some((part) => part.trim().toLowerCase() === 'base64')
       let bytes: Uint8Array
       if (isBase64) {
-        if (!BASE64_RE.test(data)) throw new Error('Base64 数据格式无效')
-        const binary = atob(data.replace(/\s/g, ''))
+        const cleaned = data.replace(/\s/g, '')
+        if (cleaned && !BASE64_RE.test(cleaned)) throw new Error('Base64 数据格式无效')
+        const binary = atob(cleaned)
         bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0))
       } else {
         bytes = new TextEncoder().encode(decodeURIComponent(data))

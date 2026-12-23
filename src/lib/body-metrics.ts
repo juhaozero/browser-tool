@@ -134,10 +134,11 @@ export function calculateBmi(weightKg: number, heightCm: number): BmiResult {
 
   const heightM = cmToMeters(heightCm)
   const bmi = weightKg / (heightM * heightM)
-  const category = classifyBmi(bmi)
+  const roundedBmi = roundMetric(bmi, 1)
+  const category = classifyBmi(roundedBmi)
 
   return {
-    bmi: roundMetric(bmi, 1),
+    bmi: roundedBmi,
     category,
     idealWeightMin: roundMetric(18.5 * heightM * heightM, 1),
     idealWeightMax: roundMetric(23.9 * heightM * heightM, 1),

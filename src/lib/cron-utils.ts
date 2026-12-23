@@ -10,43 +10,79 @@ const FIELD_RANGES = [
   { name: '周', min: 0, max: 7 },
 ]
 
-function matchField(value: number, field: string): boolean {
-  if (field === '*') return true
-  if (field.includes('/')) {
-    const [base, step] = field.split('/')
-    const stepN = parseInt(step, 10)
-    if (base === '*') return value % stepN === 0
-    return value >= parseInt(base, 10) && (value - parseInt(base, 10)) % stepN === 0
+function checkFieldValue(
+  raw: string,
+  min: number,
+  max: number,
+  name: string,
+): string | null {
+  if (!/^\d+$/.test(raw)) return `${name}字段格式无效: ${raw}`
+  const n = parseInt(raw, 10)
+  if (n < min || n > max) {
+    return `${name}字段值 ${raw} 超出范围 [${min}-${max}]`
   }
-  if (field.includes('-')) {
-    const [a, b] = field.split('-').map(Number)
-    return value >= a && value <= b
-  }
-  if (field.includes(',')) {
-    return field.split(',').some((v) => parseInt(v, 10) === value)
-  }
-  return parseInt(field, 10) === value
+  return null
 }
 
-/** 周字段匹配：cron 中 0 与 7 均表示周日 */
-function matchDowField(value: number, field: string): boolean {
-  if (field === '?' || field === '*') return true
-  if (field.includes(',')) {
-    return field.split(',').some((part) => matchDowField(value, part.trim()))
+/** 解析单字段为允许值集合；语法错误返回错误信息 */
+function parseCronField(
+  field: string,
+  min: number,
+  max: number,
+  name: string,
+): Set<number> | string {
+  const isDow = name === '周'
+  const rangeMax = isDow ? 7 : max
+  const normalize = (value: number) => (isDow && value === 7 ? 0 : value)
+
+  if (field === '?' || field === '*') {
+    const values = new Set<number>()
+    const end = isDow ? 6 : max
+    for (let v = min; v <= end; v++) values.add(v)
+    return values
   }
-  if (field.includes('-')) {
-    const [a, b] = field.split('-').map((v) => (parseInt(v, 10) === 7 ? 0 : parseInt(v, 10)))
-    return value >= Math.min(a, b) && value <= Math.max(a, b)
+
+  if (!field) return `${name}字段格式无效: ${field}`
+
+  const values = new Set<number>()
+  for (const item of field.split(',')) {
+    const match = item.match(/^(\*|\d+|\d+-\d+)(?:\/(\d+))?$/)
+    if (!match) return `${name}字段格式无效: ${item}`
+
+    const base = match[1]
+    const step = match[2] === undefined ? 1 : parseInt(match[2], 10)
+    if (!Number.isInteger(step) || step < 1) return `${name}字段步长无效: ${item}`
+
+    let start: number
+    let end: number
+
+    if (base === '*') {
+      start = min
+      end = isDow ? 6 : max
+    } else if (base.includes('-')) {
+      const [aRaw, bRaw] = base.split('-')
+      const errA = checkFieldValue(aRaw, min, rangeMax, name)
+      if (errA) return errA
+      const errB = checkFieldValue(bRaw, min, rangeMax, name)
+      if (errB) return errB
+      const a = parseInt(aRaw, 10)
+      const b = parseInt(bRaw, 10)
+      if (a > b) return `${name}字段范围无效: ${item}`
+      start = a
+      end = b
+    } else {
+      const err = checkFieldValue(base, min, rangeMax, name)
+      if (err) return err
+      const n = parseInt(base, 10)
+      start = n
+      end = n
+    }
+
+    for (let v = start; v <= end; v += step) {
+      values.add(normalize(v))
+    }
   }
-  if (field.includes('/')) {
-    const [base, step] = field.split('/')
-    const stepN = parseInt(step, 10)
-    const start = base === '*' ? 0 : parseInt(base, 10) === 7 ? 0 : parseInt(base, 10)
-    return value >= start && (value - start) % stepN === 0
-  }
-  const n = parseInt(field, 10)
-  const target = n === 7 ? 0 : n
-  return value === target
+  return values
 }
 
 function validateCronField(field: string, min: number, max: number, name: string): string | null {
@@ -54,50 +90,8 @@ function validateCronField(field: string, min: number, max: number, name: string
     if (name !== '日' && name !== '周') return `${name}字段不支持 ?，仅日/周字段可用`
     return null
   }
-  if (field === '*') return null
-
-  const checkValue = (raw: string): string | null => {
-    const n = parseInt(raw, 10)
-    if (Number.isNaN(n)) return `${name}字段格式无效: ${raw}`
-    const limitMin = name === '周' && n === 7 ? 0 : min
-    const limitMax = name === '周' && n === 0 ? 7 : max
-    const normalized = name === '周' && n === 7 ? 0 : n
-    if (normalized < limitMin || normalized > limitMax) {
-      return `${name}字段值 ${raw} 超出范围 [${min}-${max}]`
-    }
-    return null
-  }
-
-  if (field.includes('/')) {
-    const [base, step] = field.split('/')
-    const stepN = parseInt(step, 10)
-    if (!Number.isInteger(stepN) || stepN < 1) return `${name}字段步长无效: ${field}`
-    if (base !== '*') {
-      const err = checkValue(base)
-      if (err) return err
-    }
-    return null
-  }
-
-  if (field.includes('-')) {
-    const [a, b] = field.split('-')
-    const errA = checkValue(a)
-    if (errA) return errA
-    const errB = checkValue(b)
-    if (errB) return errB
-    if (parseInt(a, 10) > parseInt(b, 10)) return `${name}字段范围无效: ${field}`
-    return null
-  }
-
-  if (field.includes(',')) {
-    for (const part of field.split(',')) {
-      const err = validateCronField(part.trim(), min, max, name)
-      if (err) return err
-    }
-    return null
-  }
-
-  return checkValue(field)
+  const parsed = parseCronField(field, min, max, name)
+  return typeof parsed === 'string' ? parsed : null
 }
 
 export function validateCron(expr: string): string | null {
@@ -132,24 +126,6 @@ export function describeCron(expr: string): string {
   return parts.length ? parts.join('，') + ' 执行' : '每分钟执行'
 }
 
-/** 日字段与周字段匹配：两者均指定时为 OR 语义（标准 cron） */
-function matchesDomDow(
-  dayOfMonth: number,
-  dayOfWeek: number,
-  dayField: string,
-  dowField: string,
-): boolean {
-  const domWildcard = dayField === '*' || dayField === '?'
-  const dowWildcard = dowField === '*' || dowField === '?'
-  const domMatch = matchField(dayOfMonth, dayField)
-  const dowMatch = matchDowField(dayOfWeek, dowField)
-
-  if (domWildcard && dowWildcard) return true
-  if (domWildcard) return dowMatch
-  if (dowWildcard) return domMatch
-  return domMatch || dowMatch
-}
-
 export interface CronNextRunsResult {
   runs: Date[]
   incomplete: boolean
@@ -159,6 +135,15 @@ export function getNextCronRuns(expr: string, count = 5): CronNextRunsResult | s
   const err = validateCron(expr)
   if (err) return err
   const parts = expr.trim().split(/\s+/)
+  const fields = FIELD_RANGES.map(({ min, max, name }, i) => {
+    const parsed = parseCronField(parts[i], min, max, name)
+    if (typeof parsed === 'string') throw new Error(parsed)
+    return parsed
+  })
+  const [minutes, hours, days, months, dows] = fields
+  const domWildcard = parts[2] === '*' || parts[2] === '?'
+  const dowWildcard = parts[4] === '*' || parts[4] === '?'
+
   const results: Date[] = []
   const cursor = new Date()
   cursor.setSeconds(0, 0)
@@ -172,12 +157,20 @@ export function getNextCronRuns(expr: string, count = 5): CronNextRunsResult | s
     const d = cursor.getDate()
     const mo = cursor.getMonth() + 1
     const dow = cursor.getDay()
-    if (
-      matchField(m, parts[0]) &&
-      matchField(h, parts[1]) &&
-      matchField(mo, parts[3]) &&
-      matchesDomDow(d, dow, parts[2], parts[4])
-    ) {
+
+    const domMatch = days.has(d)
+    const dowMatch = dows.has(dow)
+    // 日字段与周字段均指定时为 OR 语义（标准 cron）
+    const dayMatch =
+      domWildcard && dowWildcard
+        ? true
+        : domWildcard
+          ? dowMatch
+          : dowWildcard
+            ? domMatch
+            : domMatch || dowMatch
+
+    if (minutes.has(m) && hours.has(h) && months.has(mo) && dayMatch) {
       results.push(new Date(cursor))
     }
     cursor.setMinutes(cursor.getMinutes() + 1)

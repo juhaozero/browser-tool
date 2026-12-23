@@ -59,13 +59,21 @@ export function buildCanonicalPath(pathnameWithinApp: string): string {
   return path ? `${origin}${baseNorm}${path}` : `${origin}${baseNorm === '/' ? '/' : baseNorm}`
 }
 
-/** OG 图绝对地址；优先 PNG，开发环境可能尚未生成时仍指向构建产物路径 */
+/** 读取预渲染阶段写入的 OG 资源类型（缺少 CJK 字体时回退 SVG） */
+export function getOgImageType(): 'image/png' | 'image/svg+xml' {
+  if (typeof document === 'undefined') return 'image/png'
+  const meta = document.querySelector('meta[name="bt-og-image-type"]')
+  return meta?.getAttribute('content') === 'image/svg+xml' ? 'image/svg+xml' : 'image/png'
+}
+
+/** OG 图绝对地址：与预渲染选择的 PNG/SVG 类型保持一致 */
 export function buildOgImageUrl(kind: 'home' | { toolId: string }): string {
   const origin = siteOrigin()
   if (!origin) return ''
   const base = import.meta.env.BASE_URL || '/'
   const baseNorm = base.endsWith('/') ? base : `${base}/`
-  const file = kind === 'home' ? 'og/home.png' : `og/tool-${kind.toolId}.png`
+  const ext = getOgImageType() === 'image/svg+xml' ? 'svg' : 'png'
+  const file = kind === 'home' ? `og/home.${ext}` : `og/tool-${kind.toolId}.${ext}`
   return `${origin}${baseNorm}${file}`
 }
 
@@ -90,7 +98,7 @@ function setSocialMeta(options: {
     ensureMetaByProperty('og:image:width').setAttribute('content', OG_WIDTH)
     ensureMetaByProperty('og:image:height').setAttribute('content', OG_HEIGHT)
     ensureMetaByProperty('og:image:alt').setAttribute('content', imageAlt)
-    ensureMetaByProperty('og:image:type').setAttribute('content', 'image/png')
+    ensureMetaByProperty('og:image:type').setAttribute('content', getOgImageType())
   }
 
   ensureMetaByName('twitter:card').setAttribute('content', 'summary_large_image')

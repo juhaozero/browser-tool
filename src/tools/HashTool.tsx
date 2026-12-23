@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import SparkMD5 from 'spark-md5'
 import { CopyButton } from '@/components/CopyButton'
@@ -63,10 +63,11 @@ export default function HashTool() {
   const [error, setError] = useState('')
   /** 上传文件的原始字节；有值时优先用文件内容计算 */
   const [fileBuffer, setFileBuffer] = useState<ArrayBuffer | null>(null)
+  const requestRef = useRef(0)
 
   const digest = useCallback(
     async (text: string, nextAlgo: AlgoId, nextFormat: OutputFormat, buffer: ArrayBuffer | null) => {
-      if (!buffer && !text.trim()) {
+      if (!buffer && text.length === 0) {
         throw new Error('请输入文本或上传文件')
       }
       if (nextAlgo === 'md5') {
@@ -87,14 +88,18 @@ export default function HashTool() {
     nextFormat: OutputFormat = format,
     buffer: ArrayBuffer | null = fileBuffer,
   ) => {
+    const requestId = ++requestRef.current
     setLoading(true)
     setError('')
     try {
-      setOutput(await digest(text, nextAlgo, nextFormat, buffer))
+      const result = await digest(text, nextAlgo, nextFormat, buffer)
+      if (requestId !== requestRef.current) return
+      setOutput(result)
     } catch (e) {
+      if (requestId !== requestRef.current) return
       setError(e instanceof Error ? e.message : '哈希计算失败')
     } finally {
-      setLoading(false)
+      if (requestId === requestRef.current) setLoading(false)
     }
   }
 
@@ -108,36 +113,48 @@ export default function HashTool() {
       },
       { replace: true },
     )
-    if (fileBuffer || input.trim()) {
+    if (fileBuffer || input.length > 0) {
       void compute(input, next, format, fileBuffer)
     } else {
+      requestRef.current++
       setOutput('')
       setError('')
+      setLoading(false)
     }
   }
 
   const handleFormatChange = async (v: string) => {
     const next = v as OutputFormat
     setFormat(next)
-    if (fileBuffer || input.trim()) {
+    if (fileBuffer || input.length > 0) {
       await compute(input, algo, next, fileBuffer)
+    } else {
+      requestRef.current++
+      setOutput('')
+      setError('')
+      setLoading(false)
     }
   }
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const requestId = ++requestRef.current
     setLoading(true)
     setError('')
     try {
       const raw = await file.arrayBuffer()
+      if (requestId !== requestRef.current) return
       setFileBuffer(raw)
       setInput(`[文件] ${file.name} (${file.size} bytes)`)
-      setOutput(await digest('', algo, format, raw))
+      const result = await digest('', algo, format, raw)
+      if (requestId !== requestRef.current) return
+      setOutput(result)
     } catch (err) {
+      if (requestId !== requestRef.current) return
       setError(err instanceof Error ? err.message : '文件哈希失败')
     } finally {
-      setLoading(false)
+      if (requestId === requestRef.current) setLoading(false)
     }
   }
 
@@ -148,10 +165,12 @@ export default function HashTool() {
       <div className="flex flex-wrap items-center gap-2">
         <ExampleButton
           onClick={() => {
+            requestRef.current++
             setInput(EXAMPLE)
             setFileBuffer(null)
             setOutput('')
             setError('')
+            setLoading(false)
           }}
         />
         <Select value={algo} onChange={handleAlgoChange} options={ALGO_OPTIONS} />
@@ -166,7 +185,7 @@ export default function HashTool() {
         <Button
           variant="primary"
           onClick={() => compute(input)}
-          disabled={loading || (!input.trim() && !fileBuffer)}
+          disabled={loading || (!input.length && !fileBuffer)}
         >
           计算哈希
         </Button>
@@ -182,11 +201,12 @@ export default function HashTool() {
         <TextArea
           value={input}
           onChange={(v) => {
+            requestRef.current++
             setInput(v)
-            if (fileBuffer) {
-              setFileBuffer(null)
-              setOutput('')
-            }
+            if (fileBuffer) setFileBuffer(null)
+            setOutput('')
+            setError('')
+            setLoading(false)
           }}
           placeholder="输入要哈希的文本"
           rows={6}

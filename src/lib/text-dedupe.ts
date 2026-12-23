@@ -31,10 +31,12 @@ export function dedupeLines(text: string, options: DedupeLineOptions = {}): Dedu
     const seen = new Set<string>()
     const outputLines: string[] = []
     let removed = 0
+    let total = 0
 
     for (const raw of rawLines) {
       const line = normalize(raw)
       if (ignoreEmpty && line === '') continue
+      total++
       const key = keyOf(line)
       if (seen.has(key)) {
         removed++
@@ -46,7 +48,7 @@ export function dedupeLines(text: string, options: DedupeLineOptions = {}): Dedu
 
     return {
       output: outputLines.join('\n'),
-      total: rawLines.length,
+      total,
       unique: outputLines.length,
       removed,
     }
@@ -55,11 +57,13 @@ export function dedupeLines(text: string, options: DedupeLineOptions = {}): Dedu
   const seen = new Set<string>()
   const outputLines: string[] = []
   let removed = 0
+  let total = 0
 
   for (let i = rawLines.length - 1; i >= 0; i--) {
     const raw = rawLines[i]
     const line = normalize(raw)
     if (ignoreEmpty && line === '') continue
+    total++
     const key = keyOf(line)
     if (seen.has(key)) {
       removed++
@@ -71,7 +75,7 @@ export function dedupeLines(text: string, options: DedupeLineOptions = {}): Dedu
 
   return {
     output: outputLines.join('\n'),
-    total: rawLines.length,
+    total,
     unique: outputLines.length,
     removed,
   }

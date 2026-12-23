@@ -48,7 +48,7 @@ function tokenize(sql: string): string[] {
       continue
     }
 
-    if (ch === "'" || ch === '"') {
+    if (ch === "'" || ch === '"' || ch === '`') {
       const quote = ch
       let j = i + 1
       let out = quote
@@ -67,7 +67,7 @@ function tokenize(sql: string): string[] {
         j++
       }
       tokens.push(out)
-      i = j
+      i = j === i ? i + 1 : j
       continue
     }
 
@@ -93,6 +93,7 @@ function tokenize(sql: string): string[] {
 
     let j = i
     while (j < sql.length && !/[\s(),.;'"`=<>!+\-/*%]/.test(sql[j]!)) j++
+    if (j === i) j = i + 1
     tokens.push(sql.slice(i, j))
     i = j
   }
@@ -100,7 +101,11 @@ function tokenize(sql: string): string[] {
 }
 
 function normalizeToken(token: string): string {
-  if ((token.startsWith("'") && token.endsWith("'")) || (token.startsWith('"') && token.endsWith('"'))) {
+  if (
+    (token.startsWith("'") && token.endsWith("'")) ||
+    (token.startsWith('"') && token.endsWith('"')) ||
+    (token.startsWith('`') && token.endsWith('`'))
+  ) {
     return token
   }
   const upper = token.toUpperCase()
@@ -168,7 +173,17 @@ export function formatSql(sql: string, indentSize = 2): string {
       !(tok === 'OUTER' || tok === 'INNER') &&
       !(tok === 'BY' && (tokens[i - 1] === 'GROUP' || tokens[i - 1] === 'ORDER' || tokens[i - 1] === 'PARTITION'))
 
-    // JOIN 组合：LEFT JOIN / INNER JOIN
+    // JOIN 组合：LEFT JOIN / LEFT OUTER JOIN / INNER JOIN
+    if (
+      (tok === 'LEFT' || tok === 'RIGHT' || tok === 'FULL') &&
+      next === 'OUTER' &&
+      tokens[i + 2] === 'JOIN'
+    ) {
+      flush()
+      current = pad() + `${tok} OUTER JOIN`
+      i += 3
+      continue
+    }
     if (
       (tok === 'LEFT' || tok === 'RIGHT' || tok === 'FULL' || tok === 'INNER' || tok === 'CROSS') &&
       next === 'JOIN'
@@ -176,9 +191,6 @@ export function formatSql(sql: string, indentSize = 2): string {
       flush()
       current = pad() + `${tok} JOIN`
       i += 2
-      if (tokens[i] === 'OUTER') {
-        // LEFT OUTER JOIN — already have LEFT JOIN, skip OUTER if present after JOIN incorrectly
-      }
       continue
     }
 

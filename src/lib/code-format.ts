@@ -6,6 +6,57 @@ function stripCssComments(input: string): string {
   return input.replace(/\/\*[\s\S]*?\*\//g, '')
 }
 
+const REGEX_ALLOWED_WORDS = new Set([
+  'return', 'throw', 'case', 'delete', 'void', 'typeof', 'instanceof', 'in', 'of',
+  'new', 'yield', 'await', 'else', 'do',
+])
+
+/** 根据已输出内容判断 `/` 是否可能开始一个正则字面量（否则是除号） */
+function canStartRegex(out: string): boolean {
+  const trimmed = out.replace(/\s+$/, '')
+  if (!trimmed) return true
+  const last = trimmed.at(-1)!
+  if (/[A-Za-z0-9_$]/.test(last)) {
+    const word = trimmed.match(/[A-Za-z_$][A-Za-z0-9_$]*$/)?.[0] ?? ''
+    return REGEX_ALLOWED_WORDS.has(word)
+  }
+  if (last === ')' || last === ']' || last === '}' || last === '"' || last === "'" || last === '`') {
+    return false
+  }
+  return /[([{,;:=!?&|+\-*%^~<>]/.test(last)
+}
+
+/** 扫描正则字面量，返回结束位置；非法/未闭合返回 -1 */
+function scanRegexLiteral(input: string, start: number): number {
+  let i = start + 1
+  let inClass = false
+  while (i < input.length) {
+    const ch = input[i]!
+    if (ch === '\\') {
+      i += 2
+      continue
+    }
+    if (ch === '\n' || ch === '\r') return -1
+    if (inClass) {
+      if (ch === ']') inClass = false
+      i++
+      continue
+    }
+    if (ch === '[') {
+      inClass = true
+      i++
+      continue
+    }
+    if (ch === '/') {
+      i++
+      while (i < input.length && /[a-z]/i.test(input[i]!)) i++
+      return i
+    }
+    i++
+  }
+  return -1
+}
+
 function stripJsComments(input: string): string {
   let out = ''
   let i = 0
@@ -47,6 +98,14 @@ function stripJsComments(input: string): string {
         inBlockComment = true
         i += 2
         continue
+      }
+      if (ch === '/' && canStartRegex(out)) {
+        const end = scanRegexLiteral(input, i)
+        if (end > 0) {
+          out += input.slice(i, end)
+          i = end
+          continue
+        }
       }
     }
 
@@ -180,6 +239,15 @@ export function formatJs(input: string, indentSize = 2): string {
       continue
     }
 
+    if (ch === '/' && canStartRegex(out)) {
+      const end = scanRegexLiteral(src, i)
+      if (end > 0) {
+        out += src.slice(i, end)
+        i = end
+        continue
+      }
+    }
+
     if (ch === '{') {
       out += ' {'
       depth++
@@ -212,6 +280,8 @@ export function formatJs(input: string, indentSize = 2): string {
       continue
     }
     if (ch === '\n' || ch === '\r') {
+      const word = out.match(/[A-Za-z_$][A-Za-z0-9_$]*$/)?.[0] ?? ''
+      if (['return', 'throw', 'break', 'continue', 'yield'].includes(word)) newline()
       i++
       continue
     }
@@ -232,7 +302,20 @@ export function formatJs(input: string, indentSize = 2): string {
     .trim()
 }
 
-/** 压缩 JS（去注释与多余空白，保留字符串） */
+const RESTRICTED_NEWLINE_WORDS = new Set(['return', 'throw', 'break', 'continue', 'yield'])
+
+function needsSpaceBetween(prev: string, next: string): boolean {
+  if (!prev) return false
+  if (/[A-Za-z0-9_$]/.test(prev) && /[A-Za-z0-9_$]/.test(next)) return true
+  // 1 .toString() 不能压成 1.toString()
+  if (/[0-9]/.test(prev) && next === '.') return true
+  if ((prev === '+' && next === '+') || (prev === '-' && next === '-')) return true
+  if (prev === '/' && (next === '/' || next === '*')) return true
+  if (prev === '?' && next === '.') return true
+  return false
+}
+
+/** 压缩 JS（去注释与多余空白，保留字符串、正则与 ASI 语义） */
 export function minifyJs(input: string): string {
   const src = stripJsComments(input)
   let out = ''
@@ -274,12 +357,30 @@ export function minifyJs(input: string): string {
       continue
     }
 
+    if (ch === '/' && canStartRegex(out)) {
+      const end = scanRegexLiteral(src, i)
+      if (end > 0) {
+        out += src.slice(i, end)
+        i = end
+        continue
+      }
+    }
+
     if (/\s/.test(ch)) {
+      let hasNewline = false
+      while (i < src.length && /\s/.test(src[i]!)) {
+        if (src[i] === '\n' || src[i] === '\r') hasNewline = true
+        i++
+      }
+      if (i >= src.length) break
+      const nextCh = src[i]!
       const prev = out.at(-1) ?? ''
-      const needSpace =
-        /[A-Za-z0-9_$]/.test(prev) && next !== undefined && /[A-Za-z0-9_$]/.test(next)
-      if (needSpace) out += ' '
-      i++
+      const word = out.match(/[A-Za-z_$][A-Za-z0-9_$]*$/)?.[0] ?? ''
+      if (hasNewline && RESTRICTED_NEWLINE_WORDS.has(word)) {
+        out += '\n'
+      } else if (needsSpaceBetween(prev, nextCh)) {
+        out += ' '
+      }
       continue
     }
     out += ch

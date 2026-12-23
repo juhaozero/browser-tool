@@ -39,13 +39,15 @@ export interface BadgeOptions {
   link?: string
 }
 
-/** shields.io 路径段编码：空格 → _，保留字转义 */
+/** shields.io 路径段编码：空格 → _，保留字转义后再 URL 编码 */
 export function shieldsEncode(segment: string): string {
-  return segment
-    .trim()
-    .replace(/-/g, '--')
-    .replace(/_/g, '__')
-    .replace(/\s+/g, '_')
+  return encodeURIComponent(
+    segment
+      .trim()
+      .replace(/-/g, '--')
+      .replace(/_/g, '__')
+      .replace(/\s+/g, '_'),
+  )
 }
 
 function validateBadgeField(value: string, name: string): string | null {

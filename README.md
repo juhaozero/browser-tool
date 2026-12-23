@@ -77,6 +77,8 @@ pnpm run dev -- --host 0.0.0.0 --port 3000
 - `src-tauri/tauri.conf.json` — 将 `build.frontendDist` 改为 `../<outDir>`
 - `.gitignore` — 确保忽略新的输出目录名
 
+> 站点部署在子路径（如 `/browser/`）时，`robots.txt` 仍应放置到域名根目录 `/robots.txt`，爬虫只会读取根路径；`browser/robots.txt` 仅用于 `VITE_BASE_PATH=/` 的根路径部署。
+
 构建末尾会预渲染各工具页 HTML（`browser/tool/{id}/index.html`），写入：
 
 - `<title>` / `<meta description>` / Open Graph / Twitter Card
@@ -149,8 +151,8 @@ pnpm run tauri:build
 
 | 项目             | Web (`pnpm run build`)  | Tauri (`pnpm run tauri:build`)         |
 | ---------------- | ----------------------- | -------------------------------------- |
-| `VITE_BASE_PATH` | 读取 `.env`，可设子路径 | **自动忽略**，强制 `base: './'`        |
-| 静态资源路径     | 绝对或子路径            | 相对路径 `./assets/...`                |
+| `VITE_BASE_PATH` | 读取 `.env`，可设子路径 | **自动忽略**，强制 `base: '/'`         |
+| 静态资源路径     | 绝对或子路径            | 根路径 `/assets/...`                   |
 | React Router     | 可设 `basename`         | `basename` 为空（根路由）              |
 | 联网请求         | 浏览器 `fetch`          | Tauri 环境走 `@tauri-apps/plugin-http` |
 

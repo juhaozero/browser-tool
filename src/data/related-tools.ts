@@ -2,6 +2,8 @@
  * 相关工具推荐 — 按工具 id 映射
  * 未列出的工具会回退到同分类其它工具
  */
+import { tools } from '@/data/tools'
+
 export const relatedToolMap: Record<string, string[]> = {
   'json-formatter': ['data-converter', 'json-diff', 'markup-formatter'],
   'markup-formatter': ['data-converter', 'json-formatter', 'sql-formatter'],
@@ -49,5 +51,12 @@ export const relatedToolMap: Record<string, string[]> = {
 
 export function getRelatedToolIds(toolId: string, limit = 4): string[] {
   const mapped = relatedToolMap[toolId] ?? []
-  return mapped.slice(0, limit)
+  if (mapped.length > 0) return mapped.slice(0, limit)
+
+  const current = tools.find((t) => t.id === toolId)
+  if (!current) return []
+  return tools
+    .filter((t) => t.id !== toolId && t.category === current.category)
+    .slice(0, limit)
+    .map((t) => t.id)
 }

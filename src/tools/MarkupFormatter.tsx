@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { CopyButton } from '@/components/CopyButton'
 import { ExampleButton } from '@/components/ExampleButton'
 import { Alert, Button, Select, ToolPanel, ToolSection, TextArea } from '@/components/ui'
@@ -23,9 +23,15 @@ list = ["format", "validate"]`,
 }
 
 export default function MarkupFormatter() {
-  const [lang, setLang] = useState<MarkupLang>('yaml')
-  const [mode, setMode] = useState<'format' | 'minify'>('format')
-  const [indent, setIndent] = useState(2)
+  const [langRaw, setLangRaw] = useToolDraft('markup-formatter', 'lang', 'yaml')
+  const lang: MarkupLang = langRaw === 'xml' || langRaw === 'toml' ? langRaw : 'yaml'
+  const setLang = (next: MarkupLang) => setLangRaw(next)
+  const [modeRaw, setModeRaw] = useToolDraft('markup-formatter', 'mode', 'format')
+  const mode: 'format' | 'minify' = modeRaw === 'minify' ? 'minify' : 'format'
+  const setMode = (next: 'format' | 'minify') => setModeRaw(next)
+  const [indentRaw, setIndentRaw] = useToolDraft('markup-formatter', 'indent', '2')
+  const indent = indentRaw === '4' ? 4 : 2
+  const setIndent = (next: number) => setIndentRaw(String(next))
   const [input, setInput] = useToolDraft('markup-formatter', 'input', '', { queryParam: 'input' })
 
   const result = useMemo(() => {

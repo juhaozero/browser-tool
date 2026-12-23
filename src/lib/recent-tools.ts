@@ -18,7 +18,11 @@ function readIds(): string[] {
 }
 
 function writeIds(ids: string[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(ids.slice(0, MAX_RECENT)))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ids.slice(0, MAX_RECENT)))
+  } catch {
+    // 忽略存储失败
+  }
 }
 
 function notifyChanged() {
@@ -40,6 +44,10 @@ export function getRecentToolIds(): string[] {
 }
 
 export function clearRecentTools() {
-  localStorage.removeItem(STORAGE_KEY)
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // 忽略存储失败
+  }
   notifyChanged()
 }

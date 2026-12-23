@@ -25,7 +25,8 @@ function spaRedirectsPlugin(basePath: string, outDir: string) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const isTauriEnv = !!(process.env.TAURI_ENV_PLATFORM || process.env.TAURI_PLATFORM)
-  const base = isTauriEnv ? './' : normalizeBasePath(env.VITE_BASE_PATH || DEFAULT_BASE_PATH)
+  // Tauri 从协议根路径加载资源，使用 '/' 避免嵌套路由下相对路径失效
+  const base = isTauriEnv ? '/' : normalizeBasePath(env.VITE_BASE_PATH || DEFAULT_BASE_PATH)
 
   return {
     base,

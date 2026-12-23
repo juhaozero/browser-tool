@@ -110,6 +110,11 @@ async function main() {
     `已生成 sitemap（${urls.length} 条 URL，${toolIds.length} 个工具）→ public/` +
       `\n  origin=${origin} base=${basePath}`,
   )
+  if (basePath !== '/') {
+    console.warn(
+      `提示：站点部署在子路径 ${basePath}，robots.txt 需要额外部署到域名根目录 /robots.txt`,
+    )
+  }
 }
 
 main().catch((err) => {

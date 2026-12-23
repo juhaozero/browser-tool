@@ -15,8 +15,11 @@ export default function QrCodeGenerator() {
   const [ecLevel, setEcLevel] = useState<'L' | 'M' | 'Q' | 'H'>('M')
   const [darkColor, setDarkColor] = useState('#000000')
   const [lightColor, setLightColor] = useState('#ffffff')
-  const [dataUrl, setDataUrl] = useState('')
-  const [asyncError, setAsyncError] = useState('')
+  const [result, setResult] = useState<{ key: string; url: string; error: string }>({
+    key: '',
+    url: '',
+    error: '',
+  })
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   const validationError = useMemo(() => {
@@ -44,29 +47,35 @@ export default function QrCodeGenerator() {
     }
   }, [validationError, text, size, margin, ecLevel, darkColor, lightColor])
 
+  const optionsKey = useMemo(() => {
+    if (!qrOptions) return ''
+    return JSON.stringify({ text, ...qrOptions })
+  }, [text, qrOptions])
+
   useEffect(() => {
-    if (!qrOptions) return
+    if (!qrOptions || !optionsKey) return
     let cancelled = false
     QRCode.toDataURL(text, qrOptions)
       .then((url) => {
-        if (!cancelled) {
-          setDataUrl(url)
-          setAsyncError('')
-        }
+        if (!cancelled) setResult({ key: optionsKey, url, error: '' })
       })
       .catch((e) => {
         if (!cancelled) {
-          setDataUrl('')
-          setAsyncError(e instanceof Error ? e.message : '二维码生成失败')
+          setResult({
+            key: optionsKey,
+            url: '',
+            error: e instanceof Error ? e.message : '二维码生成失败',
+          })
         }
       })
     return () => {
       cancelled = true
     }
-  }, [text, qrOptions])
+  }, [text, qrOptions, optionsKey])
 
-  const error = validationError || (qrOptions ? asyncError : '')
-  const visibleDataUrl = qrOptions ? dataUrl : ''
+  const currentResult = qrOptions && result.key === optionsKey ? result : null
+  const error = validationError || (qrOptions ? (currentResult?.error ?? '') : '')
+  const visibleDataUrl = currentResult?.url ?? ''
 
   const download = () => {
     if (visibleDataUrl) downloadDataUrl(visibleDataUrl, 'qrcode.png')

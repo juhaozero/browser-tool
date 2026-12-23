@@ -6,6 +6,7 @@ import { categories, getToolById, tools } from '@/data/tools'
 import type { ToolDefinition } from '@/types/tool'
 import { getFavoriteToolIds } from '@/lib/favorites'
 import { getRecentToolIds } from '@/lib/recent-tools'
+import { openExternalUrl } from '@/lib/open-external'
 
 const GITHUB_REPO = 'https://github.com/juhaozero/browser-tool'
 const MAX_RECENT_SIDEBAR = 6
@@ -251,6 +252,10 @@ export function DesktopSidebar({ collapsed, dark, onToggleTheme }: DesktopSideba
           rel="noopener noreferrer"
           title="GitHub 仓库"
           aria-label="GitHub 仓库"
+          onClick={(e) => {
+            e.preventDefault()
+            void openExternalUrl(GITHUB_REPO)
+          }}
           className={`${rowBase} ${rowIdle} h-8 w-8 shrink-0 justify-center`}
         >
           <GitHubIcon size={15} />

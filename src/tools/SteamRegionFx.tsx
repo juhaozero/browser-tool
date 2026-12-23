@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CopyButton } from '@/components/CopyButton'
 import { ExampleButton } from '@/components/ExampleButton'
 import { Alert, Button, Input, Select, ToolPanel, ToolSection } from '@/components/ui'
@@ -154,6 +154,7 @@ export default function SteamRegionFx() {
   const [fxLoading, setFxLoading] = useState(false)
   const [fxError, setFxError] = useState('')
   const [showAll, setShowAll] = useState(false)
+  const fxRequestRef = useRef(0)
 
   const visibleRegions = showAll
     ? STEAM_REGIONS
@@ -165,6 +166,8 @@ export default function SteamRegionFx() {
   }
 
   const changeBase = (next: SteamCurrencyCode) => {
+    fxRequestRef.current++
+    setFxLoading(false)
     setBase(next)
     setFxDate('')
     setFxError('')
@@ -182,10 +185,13 @@ export default function SteamRegionFx() {
   }
 
   const loadLiveRates = async () => {
+    const requestId = ++fxRequestRef.current
+    const requestBase = base
     setFxLoading(true)
     setFxError('')
     try {
-      const fx = await fetchFxRates(base)
+      const fx = await fetchFxRates(requestBase)
+      if (requestId !== fxRequestRef.current) return
       setFxDate(fx.date)
       setRows((prev) => {
         const out: Record<string, RegionRowState> = { ...prev }
@@ -200,13 +206,16 @@ export default function SteamRegionFx() {
         return out
       })
     } catch (e) {
+      if (requestId !== fxRequestRef.current) return
       setFxError(e instanceof Error ? e.message : '拉取汇率失败')
     } finally {
-      setFxLoading(false)
+      if (requestId === fxRequestRef.current) setFxLoading(false)
     }
   }
 
   const loadExample = () => {
+    fxRequestRef.current++
+    setFxLoading(false)
     setBase('CNY')
     setFxDate('')
     setFxError('')

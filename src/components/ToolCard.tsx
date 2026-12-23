@@ -1,4 +1,4 @@
-import { memo, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { ToolDefinition } from '@/types/tool'
 import { toolCardId } from '@/lib/last-tool'
@@ -20,6 +20,16 @@ export const ToolCard = memo(function ToolCard({
 }: ToolCardProps) {
   const Icon = tool.icon
   const [favorite, setFavorite] = useState(() => isFavoriteTool(tool.id))
+
+  useEffect(() => {
+    const sync = () => setFavorite(isFavoriteTool(tool.id))
+    window.addEventListener('browser-tool-favorites-changed', sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener('browser-tool-favorites-changed', sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [tool.id])
 
   return (
     <Link

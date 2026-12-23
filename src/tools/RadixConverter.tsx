@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { CopyButton } from '@/components/CopyButton'
 import { ExampleButton } from '@/components/ExampleButton'
 import { Alert, Button, Input, ToolPanel, ToolSection } from '@/components/ui'
@@ -19,7 +19,10 @@ const FIELDS: { key: keyof RadixValues; radix: Radix; label: string; placeholder
 const EMPTY: RadixValues = { bin: '', oct: '', dec: '', hex: '' }
 
 export default function RadixConverter() {
-  const [active, setActive] = useState<Radix>(10)
+  const [activeRaw, setActiveRaw] = useToolDraft('radix-converter', 'radix', '10')
+  const parsedActive = Number(activeRaw)
+  const active: Radix = parsedActive === 2 || parsedActive === 8 || parsedActive === 16 ? parsedActive : 10
+  const setActive = (radix: Radix) => setActiveRaw(String(radix))
   const [input, setInput] = useToolDraft('radix-converter', 'input', '255', { queryParam: 'input' })
 
   const result = useMemo(() => {

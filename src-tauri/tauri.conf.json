@@ -25,7 +25,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' ipc: http://ipc.localhost https://cdn.jsdelivr.net https://latest.currency-api.pages.dev https://dns.alidns.com https://cloudflare-dns.com https://api.ip.sb https://ipapi.co https://get.geojs.io https://api.github.com https://img.shields.io; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'"
     }
   },
   "bundle": {
