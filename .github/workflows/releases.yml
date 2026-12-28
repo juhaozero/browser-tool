@@ -28,14 +28,15 @@ jobs:
           toTag: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           configurationJson: |
             {
-              "template": "#{{CHANGELOG}}\n\n<details>\n<summary>未分类提交</summary>\n\n#{{UNCATEGORIZED}}\n</details>\n\n---\n\n**Full Changelog**: #{{RELEASE_DIFF}}",
+              "template": "#{{CHANGELOG}}\n\n---\n\n**Full Changelog**: #{{RELEASE_DIFF}}",
               "commit_template": "- #{{TITLE}}",
               "empty_template": "本版本无变更。",
               "categories": [
                 { "title": "## ✨ 新功能", "labels": ["feat", "feature"] },
                 { "title": "## 🐛 修复问题", "labels": ["fix"] },
                 { "title": "## 🧰 维护更新", "labels": ["chore", "refactor", "build", "ci"] },
-                { "title": "## 📝 其他", "labels": ["docs", "style", "test", "perf", "revert"] }
+                { "title": "## 📝 其他", "labels": ["docs", "style", "test", "perf", "revert"] },
+                { "title": "## 📌 未分类提交", "labels": [] }
               ],
               "label_extractor": [
                 {
@@ -57,10 +58,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
-            args: '--target aarch64-apple-darwin'
-          - platform: macos-latest
-            args: '--target x86_64-apple-darwin'
           - platform: ubuntu-22.04
             args: ''
           - platform: windows-latest
@@ -85,8 +82,6 @@ jobs:
           cache: 'pnpm'
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@v2
         with:
